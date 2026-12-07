@@ -6,6 +6,7 @@ const MODEL_ICON: &str = "🧠";
 const EFFORT_ICON: &str = "💪";
 const CONTEXT_ICON: &str = "💭";
 const COST_ICON: &str = "💰";
+const SEPARATOR: &str = " ";
 
 #[derive(Deserialize, Default)]
 struct Input {
@@ -74,8 +75,9 @@ fn render(json: &str) -> String {
     let context = get_context(&input);
     let cost = get_cost(&input);
 
-    let line = format!("{working_dir} {git_branch} {model} {effort} {context} {cost}");
-    line.trim_end().to_string()
+    let mut segments = vec![working_dir, git_branch, model, effort, context, cost];
+    segments.retain(|segment| !segment.is_empty());
+    segments.join(SEPARATOR)
 }
 
 fn get_working_dir(input: &Input) -> String {
@@ -226,7 +228,7 @@ mod tests {
         assert_eq!(
             render(json),
             format!(
-                "{WORKING_DIR_ICON} ?  {MODEL_ICON} Opus {EFFORT_ICON} high {CONTEXT_ICON} 42% \
+                "{WORKING_DIR_ICON} ? {MODEL_ICON} Opus {EFFORT_ICON} high {CONTEXT_ICON} 42% \
                 {COST_ICON} $1.23"
             )
         );
@@ -237,14 +239,14 @@ mod tests {
         assert_eq!(
             render(r#"{"model": {"display_name": "", "id": "claude-opus"}}"#),
             format!(
-                "{WORKING_DIR_ICON} ?  {MODEL_ICON} claude-opus {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
+                "{WORKING_DIR_ICON} ? {MODEL_ICON} claude-opus {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
                 {COST_ICON} $0.00"
             )
         );
         assert_eq!(
             render(r#"{"model": {"id": "claude-opus"}}"#),
             format!(
-                "{WORKING_DIR_ICON} ?  {MODEL_ICON} claude-opus {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
+                "{WORKING_DIR_ICON} ? {MODEL_ICON} claude-opus {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
                 {COST_ICON} $0.00"
             )
         );
@@ -255,14 +257,14 @@ mod tests {
         assert_eq!(
             render(r#"{"model": {"display_name": ""}}"#),
             format!(
-                "{WORKING_DIR_ICON} ?  {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
+                "{WORKING_DIR_ICON} ? {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
                 {COST_ICON} $0.00"
             )
         );
         assert_eq!(
             render(r#"{"model": {"id": ""}}"#),
             format!(
-                "{WORKING_DIR_ICON} ?  {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
+                "{WORKING_DIR_ICON} ? {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
                 {COST_ICON} $0.00"
             )
         );
@@ -273,7 +275,7 @@ mod tests {
         assert_eq!(
             render("{}"),
             format!(
-                "{WORKING_DIR_ICON} ?  {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
+                "{WORKING_DIR_ICON} ? {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
                 {COST_ICON} $0.00"
             )
         );
@@ -284,14 +286,14 @@ mod tests {
         assert_eq!(
             render(r#"{"effort": ""}"#),
             format!(
-                "{WORKING_DIR_ICON} ?  {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
+                "{WORKING_DIR_ICON} ? {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
                 {COST_ICON} $0.00"
             )
         );
         assert_eq!(
             render(r#"{"effort": {"level": ""}}"#),
             format!(
-                "{WORKING_DIR_ICON} ?  {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
+                "{WORKING_DIR_ICON} ? {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
                 {COST_ICON} $0.00"
             )
         );
@@ -302,7 +304,7 @@ mod tests {
         assert_eq!(
             render("{}"),
             format!(
-                "{WORKING_DIR_ICON} ?  {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
+                "{WORKING_DIR_ICON} ? {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
                 {COST_ICON} $0.00"
             )
         );
@@ -315,7 +317,7 @@ mod tests {
         assert_eq!(
             render(json),
             format!(
-                "{WORKING_DIR_ICON} ?  {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 10% \
+                "{WORKING_DIR_ICON} ? {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 10% \
                 {COST_ICON} $0.00"
             )
         );
@@ -327,7 +329,7 @@ mod tests {
         assert_eq!(
             render(json),
             format!(
-                "{WORKING_DIR_ICON} ?  {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 25% \
+                "{WORKING_DIR_ICON} ? {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 25% \
                 {COST_ICON} $0.00"
             )
         );
@@ -339,7 +341,7 @@ mod tests {
         assert_eq!(
             render(json),
             format!(
-                "{WORKING_DIR_ICON} ?  {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
+                "{WORKING_DIR_ICON} ? {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
                 {COST_ICON} $0.00"
             )
         );
@@ -351,7 +353,7 @@ mod tests {
         assert_eq!(
             render(json),
             format!(
-                "{WORKING_DIR_ICON} ?  {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 43% \
+                "{WORKING_DIR_ICON} ? {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 43% \
                 {COST_ICON} $0.00"
             )
         );
@@ -362,7 +364,7 @@ mod tests {
         assert_eq!(
             render(r#"{"cost": {"total_cost_usd": 1.5}}"#),
             format!(
-                "{WORKING_DIR_ICON} ?  {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
+                "{WORKING_DIR_ICON} ? {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
                 {COST_ICON} $1.50"
             )
         );
@@ -373,7 +375,7 @@ mod tests {
         assert_eq!(
             render(r#"{"cost": {"total_cost_usd": }}"#),
             format!(
-                "{WORKING_DIR_ICON} ?  {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
+                "{WORKING_DIR_ICON} ? {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
                 {COST_ICON} $0.00"
             )
         );
@@ -384,7 +386,7 @@ mod tests {
         assert_eq!(
             render("{}"),
             format!(
-                "{WORKING_DIR_ICON} ?  {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
+                "{WORKING_DIR_ICON} ? {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
                 {COST_ICON} $0.00"
             )
         );
@@ -395,7 +397,7 @@ mod tests {
         assert_eq!(
             render("not json"),
             format!(
-                "{WORKING_DIR_ICON} ?  {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
+                "{WORKING_DIR_ICON} ? {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
                 {COST_ICON} $0.00"
             )
         );
