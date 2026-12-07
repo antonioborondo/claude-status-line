@@ -1,5 +1,12 @@
 use serde::Deserialize;
 
+const MODEL_ICON: &str = "🧠";
+const EFFORT_ICON: &str = "💪";
+const CONTEXT_ICON: &str = "💭";
+const COST_ICON: &str = "💰";
+const WORKING_DIR_ICON: &str = "📂";
+const GIT_BRANCH_ICON: &str = "🌿";
+
 #[derive(Deserialize, Default)]
 struct Input {
     #[serde(default)]
@@ -56,13 +63,6 @@ fn main() {
     let input = std::io::read_to_string(std::io::stdin()).unwrap_or_default();
     println!("{}", render(&input));
 }
-
-const MODEL_ICON: &str = "🧠";
-const EFFORT_ICON: &str = "💪";
-const CONTEXT_ICON: &str = "💭";
-const COST_ICON: &str = "💰";
-const WORKING_DIR_ICON: &str = "📂";
-const GIT_BRANCH_ICON: &str = "🌿";
 
 fn render(json: &str) -> String {
     let input: Input = serde_json::from_str(json).unwrap_or_default();
