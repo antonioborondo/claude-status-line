@@ -5,10 +5,10 @@
 ## Description
 
 Claude Code [status line](https://code.claude.com/docs/en/statusline) that
-displays the model, effort, context, and cost:
+displays the model, effort, context, cost, and working directory:
 
 ```bash
-🧠 Opus 💪 high 💭 42% 💰 $1.23
+🧠 Opus 💪 high 💭 42% 💰 $1.23 📂 project
 ```
 
 ## Configuration

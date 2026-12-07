@@ -1,5 +1,6 @@
 [package]
-description = "Claude status line that displays the model, effort, context, and cost."
+description = """
+Claude Code status line that displays the model, effort, context, cost, and working directory."""
 edition = "2024"
 homepage = "https://github.com/antonioborondo/claude-status-line"
 license = "Unlicense"
