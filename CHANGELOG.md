@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Display the working directory.
+- Display the Git branch.
 
 ## [1.0.0] - 2026-09-24
 

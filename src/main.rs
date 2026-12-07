@@ -62,26 +62,25 @@ const EFFORT_ICON: &str = "💪";
 const CONTEXT_ICON: &str = "💭";
 const COST_ICON: &str = "💰";
 const WORKING_DIR_ICON: &str = "📂";
+const GIT_BRANCH_ICON: &str = "🌿";
 
 fn render(json: &str) -> String {
     let input: Input = serde_json::from_str(json).unwrap_or_default();
 
-    let model = parse_model(&input);
-    let model_out = format!("{MODEL_ICON} {model}");
+    let model = get_model(&input);
+    let effort = get_effort(&input);
+    let context = get_context(&input);
+    let cost = get_cost(&input);
+    let working_dir = get_working_dir(&input);
+    let git_branch = get_git_branch(&input);
 
-    let effort = parse_effort(&input);
-    let effort_out = format!("{EFFORT_ICON} {effort}");
+    let line = format!("{model} {effort} {context} {cost} {working_dir} {git_branch}");
+    line.trim_end().to_string()
+}
 
-    let context = parse_context(&input);
-    let context_out = format!("{CONTEXT_ICON} {context}%");
-
-    let cost = parse_cost(&input);
-    let cost_out = format!("{COST_ICON} ${cost:.2}");
-
-    let working_dir = parse_working_dir(&input);
-    let working_dir_out = format!("{WORKING_DIR_ICON} {working_dir}");
-
-    format!("{model_out} {effort_out} {context_out} {cost_out} {working_dir_out}")
+fn get_model(input: &Input) -> String {
+    let model = parse_model(input);
+    format_model(model)
 }
 
 fn parse_model(input: &Input) -> &str {
@@ -98,6 +97,15 @@ fn parse_model(input: &Input) -> &str {
         .unwrap_or("?")
 }
 
+fn format_model(model: &str) -> String {
+    format!("{MODEL_ICON} {model}")
+}
+
+fn get_effort(input: &Input) -> String {
+    let effort = parse_effort(input);
+    format_effort(effort)
+}
+
 fn parse_effort(input: &Input) -> &str {
     input
         .effort
@@ -105,6 +113,15 @@ fn parse_effort(input: &Input) -> &str {
         .and_then(|e| e.level.as_deref())
         .filter(|level| !level.is_empty())
         .unwrap_or("?")
+}
+
+fn format_effort(effort: &str) -> String {
+    format!("{EFFORT_ICON} {effort}")
+}
+
+fn get_context(input: &Input) -> String {
+    let context = parse_context(input);
+    format_context(context)
 }
 
 fn parse_context(input: &Input) -> i32 {
@@ -121,12 +138,30 @@ fn parse_context(input: &Input) -> i32 {
         .round() as i32
 }
 
+fn format_context(context: i32) -> String {
+    format!("{CONTEXT_ICON} {context}%")
+}
+
+fn get_cost(input: &Input) -> String {
+    let cost = parse_cost(input);
+    format_cost(cost)
+}
+
 fn parse_cost(input: &Input) -> f64 {
     input
         .cost
         .as_ref()
         .and_then(|cost| cost.total_cost_usd)
         .unwrap_or(0.0)
+}
+
+fn format_cost(cost: f64) -> String {
+    format!("{COST_ICON} ${cost:.2}")
+}
+
+fn get_working_dir(input: &Input) -> String {
+    let working_dir = parse_working_dir(input);
+    format_working_dir(working_dir)
 }
 
 fn parse_working_dir(input: &Input) -> &str {
@@ -143,6 +178,37 @@ fn parse_working_dir(input: &Input) -> &str {
                 .unwrap_or(dir)
         })
         .unwrap_or("?")
+}
+
+fn format_working_dir(working_dir: &str) -> String {
+    format!("{WORKING_DIR_ICON} {working_dir}")
+}
+
+fn get_git_branch(input: &Input) -> String {
+    let git_branch = parse_git_branch(input);
+    format_git_branch(git_branch)
+}
+
+fn parse_git_branch(input: &Input) -> Option<String> {
+    let dir = input
+        .workspace
+        .as_ref()
+        .and_then(|w| w.current_dir.as_deref())
+        .or(input.cwd.as_deref())
+        .filter(|dir| !dir.is_empty())?;
+    let output = std::process::Command::new("git")
+        .args(["-C", dir, "branch", "--show-current"])
+        .output()
+        .ok()
+        .filter(|output| output.status.success())?;
+    let git_branch = String::from_utf8(output.stdout).ok()?.trim().to_string();
+    (!git_branch.is_empty()).then_some(git_branch)
+}
+
+fn format_git_branch(git_branch: Option<String>) -> String {
+    git_branch.map_or(String::new(), |git_branch| {
+        format!("{GIT_BRANCH_ICON} {git_branch}")
+    })
 }
 
 #[cfg(test)]
@@ -345,5 +411,26 @@ mod tests {
     fn directory_falls_back_to_cwd() {
         let json = r#"{"cwd": "/nonexistent/other"}"#;
         assert!(render(json).ends_with(&format!("{WORKING_DIR_ICON} other")));
+    }
+
+    #[test]
+    fn git_branch_is_read_from_git_repository() {
+        let dir = std::env::temp_dir().join(format!("status-line-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let status = std::process::Command::new("git")
+            .args(["init", "-q", "-b", "my-branch"])
+            .arg(&dir)
+            .status()
+            .unwrap();
+        assert!(status.success());
+
+        let json = format!(r#"{{"cwd": {:?}}}"#, dir.to_str().unwrap());
+        let line = render(&json);
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        assert!(
+            line.ends_with(&format!("{GIT_BRANCH_ICON} my-branch")),
+            "{line}"
+        );
     }
 }
