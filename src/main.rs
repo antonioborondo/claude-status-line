@@ -1,11 +1,11 @@
 use serde::Deserialize;
 
+const WORKING_DIR_ICON: &str = "📂";
+const GIT_BRANCH_ICON: &str = "🌿";
 const MODEL_ICON: &str = "🧠";
 const EFFORT_ICON: &str = "💪";
 const CONTEXT_ICON: &str = "💭";
 const COST_ICON: &str = "💰";
-const WORKING_DIR_ICON: &str = "📂";
-const GIT_BRANCH_ICON: &str = "🌿";
 
 #[derive(Deserialize, Default)]
 struct Input {
@@ -67,15 +67,67 @@ fn main() {
 fn render(json: &str) -> String {
     let input: Input = serde_json::from_str(json).unwrap_or_default();
 
+    let working_dir = get_working_dir(&input);
+    let git_branch = get_git_branch(&input);
     let model = get_model(&input);
     let effort = get_effort(&input);
     let context = get_context(&input);
     let cost = get_cost(&input);
-    let working_dir = get_working_dir(&input);
-    let git_branch = get_git_branch(&input);
 
-    let line = format!("{model} {effort} {context} {cost} {working_dir} {git_branch}");
+    let line = format!("{working_dir} {git_branch} {model} {effort} {context} {cost}");
     line.trim_end().to_string()
+}
+
+fn get_working_dir(input: &Input) -> String {
+    let working_dir = parse_working_dir(input);
+    format_working_dir(working_dir)
+}
+
+fn parse_working_dir(input: &Input) -> &str {
+    input
+        .workspace
+        .as_ref()
+        .and_then(|w| w.current_dir.as_deref())
+        .or(input.cwd.as_deref())
+        .filter(|dir| !dir.is_empty())
+        .map(|dir| {
+            std::path::Path::new(dir)
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or(dir)
+        })
+        .unwrap_or("?")
+}
+
+fn format_working_dir(working_dir: &str) -> String {
+    format!("{WORKING_DIR_ICON} {working_dir}")
+}
+
+fn get_git_branch(input: &Input) -> String {
+    let git_branch = parse_git_branch(input);
+    format_git_branch(git_branch)
+}
+
+fn parse_git_branch(input: &Input) -> Option<String> {
+    let dir = input
+        .workspace
+        .as_ref()
+        .and_then(|w| w.current_dir.as_deref())
+        .or(input.cwd.as_deref())
+        .filter(|dir| !dir.is_empty())?;
+    let output = std::process::Command::new("git")
+        .args(["-C", dir, "branch", "--show-current"])
+        .output()
+        .ok()
+        .filter(|output| output.status.success())?;
+    let git_branch = String::from_utf8(output.stdout).ok()?.trim().to_string();
+    (!git_branch.is_empty()).then_some(git_branch)
+}
+
+fn format_git_branch(git_branch: Option<String>) -> String {
+    git_branch.map_or(String::new(), |git_branch| {
+        format!("{GIT_BRANCH_ICON} {git_branch}")
+    })
 }
 
 fn get_model(input: &Input) -> String {
@@ -159,58 +211,6 @@ fn format_cost(cost: f64) -> String {
     format!("{COST_ICON} ${cost:.2}")
 }
 
-fn get_working_dir(input: &Input) -> String {
-    let working_dir = parse_working_dir(input);
-    format_working_dir(working_dir)
-}
-
-fn parse_working_dir(input: &Input) -> &str {
-    input
-        .workspace
-        .as_ref()
-        .and_then(|w| w.current_dir.as_deref())
-        .or(input.cwd.as_deref())
-        .filter(|dir| !dir.is_empty())
-        .map(|dir| {
-            std::path::Path::new(dir)
-                .file_name()
-                .and_then(|name| name.to_str())
-                .unwrap_or(dir)
-        })
-        .unwrap_or("?")
-}
-
-fn format_working_dir(working_dir: &str) -> String {
-    format!("{WORKING_DIR_ICON} {working_dir}")
-}
-
-fn get_git_branch(input: &Input) -> String {
-    let git_branch = parse_git_branch(input);
-    format_git_branch(git_branch)
-}
-
-fn parse_git_branch(input: &Input) -> Option<String> {
-    let dir = input
-        .workspace
-        .as_ref()
-        .and_then(|w| w.current_dir.as_deref())
-        .or(input.cwd.as_deref())
-        .filter(|dir| !dir.is_empty())?;
-    let output = std::process::Command::new("git")
-        .args(["-C", dir, "branch", "--show-current"])
-        .output()
-        .ok()
-        .filter(|output| output.status.success())?;
-    let git_branch = String::from_utf8(output.stdout).ok()?.trim().to_string();
-    (!git_branch.is_empty()).then_some(git_branch)
-}
-
-fn format_git_branch(git_branch: Option<String>) -> String {
-    git_branch.map_or(String::new(), |git_branch| {
-        format!("{GIT_BRANCH_ICON} {git_branch}")
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -226,8 +226,8 @@ mod tests {
         assert_eq!(
             render(json),
             format!(
-                "{MODEL_ICON} Opus {EFFORT_ICON} high {CONTEXT_ICON} 42% {COST_ICON} $1.23 \
-                 {WORKING_DIR_ICON} ?"
+                "{WORKING_DIR_ICON} ?  {MODEL_ICON} Opus {EFFORT_ICON} high {CONTEXT_ICON} 42% \
+                {COST_ICON} $1.23"
             )
         );
     }
@@ -237,15 +237,15 @@ mod tests {
         assert_eq!(
             render(r#"{"model": {"display_name": "", "id": "claude-opus"}}"#),
             format!(
-                "{MODEL_ICON} claude-opus {EFFORT_ICON} ? {CONTEXT_ICON} 0% {COST_ICON} $0.00 \
-                 {WORKING_DIR_ICON} ?"
+                "{WORKING_DIR_ICON} ?  {MODEL_ICON} claude-opus {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
+                {COST_ICON} $0.00"
             )
         );
         assert_eq!(
             render(r#"{"model": {"id": "claude-opus"}}"#),
             format!(
-                "{MODEL_ICON} claude-opus {EFFORT_ICON} ? {CONTEXT_ICON} 0% {COST_ICON} $0.00 \
-                 {WORKING_DIR_ICON} ?"
+                "{WORKING_DIR_ICON} ?  {MODEL_ICON} claude-opus {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
+                {COST_ICON} $0.00"
             )
         );
     }
@@ -255,15 +255,15 @@ mod tests {
         assert_eq!(
             render(r#"{"model": {"display_name": ""}}"#),
             format!(
-                "{MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% {COST_ICON} $0.00 \
-                 {WORKING_DIR_ICON} ?"
+                "{WORKING_DIR_ICON} ?  {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
+                {COST_ICON} $0.00"
             )
         );
         assert_eq!(
             render(r#"{"model": {"id": ""}}"#),
             format!(
-                "{MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% {COST_ICON} $0.00 \
-                 {WORKING_DIR_ICON} ?"
+                "{WORKING_DIR_ICON} ?  {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
+                {COST_ICON} $0.00"
             )
         );
     }
@@ -273,8 +273,8 @@ mod tests {
         assert_eq!(
             render("{}"),
             format!(
-                "{MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% {COST_ICON} $0.00 \
-                 {WORKING_DIR_ICON} ?"
+                "{WORKING_DIR_ICON} ?  {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
+                {COST_ICON} $0.00"
             )
         );
     }
@@ -284,15 +284,15 @@ mod tests {
         assert_eq!(
             render(r#"{"effort": ""}"#),
             format!(
-                "{MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% {COST_ICON} $0.00 \
-                 {WORKING_DIR_ICON} ?"
+                "{WORKING_DIR_ICON} ?  {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
+                {COST_ICON} $0.00"
             )
         );
         assert_eq!(
             render(r#"{"effort": {"level": ""}}"#),
             format!(
-                "{MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% {COST_ICON} $0.00 \
-                 {WORKING_DIR_ICON} ?"
+                "{WORKING_DIR_ICON} ?  {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
+                {COST_ICON} $0.00"
             )
         );
     }
@@ -302,8 +302,8 @@ mod tests {
         assert_eq!(
             render("{}"),
             format!(
-                "{MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% {COST_ICON} $0.00 \
-                 {WORKING_DIR_ICON} ?"
+                "{WORKING_DIR_ICON} ?  {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
+                {COST_ICON} $0.00"
             )
         );
     }
@@ -315,8 +315,8 @@ mod tests {
         assert_eq!(
             render(json),
             format!(
-                "{MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 10% {COST_ICON} $0.00 \
-                 {WORKING_DIR_ICON} ?"
+                "{WORKING_DIR_ICON} ?  {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 10% \
+                {COST_ICON} $0.00"
             )
         );
     }
@@ -327,8 +327,8 @@ mod tests {
         assert_eq!(
             render(json),
             format!(
-                "{MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 25% {COST_ICON} $0.00 \
-                 {WORKING_DIR_ICON} ?"
+                "{WORKING_DIR_ICON} ?  {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 25% \
+                {COST_ICON} $0.00"
             )
         );
     }
@@ -339,8 +339,8 @@ mod tests {
         assert_eq!(
             render(json),
             format!(
-                "{MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% {COST_ICON} $0.00 \
-                 {WORKING_DIR_ICON} ?"
+                "{WORKING_DIR_ICON} ?  {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
+                {COST_ICON} $0.00"
             )
         );
     }
@@ -351,8 +351,8 @@ mod tests {
         assert_eq!(
             render(json),
             format!(
-                "{MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 43% {COST_ICON} $0.00 \
-                 {WORKING_DIR_ICON} ?"
+                "{WORKING_DIR_ICON} ?  {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 43% \
+                {COST_ICON} $0.00"
             )
         );
     }
@@ -362,8 +362,8 @@ mod tests {
         assert_eq!(
             render(r#"{"cost": {"total_cost_usd": 1.5}}"#),
             format!(
-                "{MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% {COST_ICON} $1.50 \
-                 {WORKING_DIR_ICON} ?"
+                "{WORKING_DIR_ICON} ?  {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
+                {COST_ICON} $1.50"
             )
         );
     }
@@ -373,8 +373,8 @@ mod tests {
         assert_eq!(
             render(r#"{"cost": {"total_cost_usd": }}"#),
             format!(
-                "{MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% {COST_ICON} $0.00 \
-                 {WORKING_DIR_ICON} ?"
+                "{WORKING_DIR_ICON} ?  {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
+                {COST_ICON} $0.00"
             )
         );
     }
@@ -384,8 +384,8 @@ mod tests {
         assert_eq!(
             render("{}"),
             format!(
-                "{MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% {COST_ICON} $0.00 \
-                 {WORKING_DIR_ICON} ?"
+                "{WORKING_DIR_ICON} ?  {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
+                {COST_ICON} $0.00"
             )
         );
     }
@@ -395,8 +395,8 @@ mod tests {
         assert_eq!(
             render("not json"),
             format!(
-                "{MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% {COST_ICON} $0.00 \
-                 {WORKING_DIR_ICON} ?"
+                "{WORKING_DIR_ICON} ?  {MODEL_ICON} ? {EFFORT_ICON} ? {CONTEXT_ICON} 0% \
+                {COST_ICON} $0.00"
             )
         );
     }
@@ -404,13 +404,13 @@ mod tests {
     #[test]
     fn directory_uses_basename_of_current_dir() {
         let json = r#"{"workspace": {"current_dir": "/nonexistent/some/worktree"}}"#;
-        assert!(render(json).ends_with(&format!("{WORKING_DIR_ICON} worktree")));
+        assert!(render(json).starts_with(&format!("{WORKING_DIR_ICON} worktree")));
     }
 
     #[test]
     fn directory_falls_back_to_cwd() {
         let json = r#"{"cwd": "/nonexistent/other"}"#;
-        assert!(render(json).ends_with(&format!("{WORKING_DIR_ICON} other")));
+        assert!(render(json).starts_with(&format!("{WORKING_DIR_ICON} other")));
     }
 
     #[test]
@@ -429,7 +429,7 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
 
         assert!(
-            line.ends_with(&format!("{GIT_BRANCH_ICON} my-branch")),
+            line.contains(&format!("{GIT_BRANCH_ICON} my-branch")),
             "{line}"
         );
     }
